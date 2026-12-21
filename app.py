@@ -89,7 +89,7 @@ def fetch_stooq(symbol: str):
         s = symbol.split(".")[0].lower() + ".tw"
     else:
         s = symbol.lower() + ".us"
-    text = _get(f"https://stooq.com/q/d/l/?s={s}&i=d").decode("utf-8", "ignore")
+    text = _get(f"https://stooq.com/q/d/l/?s={s}&i=d", timeout=8).decode("utf-8", "ignore")
     rows = []
     for rec in csv.DictReader(io.StringIO(text)):
         try:
@@ -332,10 +332,10 @@ class Handler(BaseHTTPRequestHandler):
             symbol = normalize_ticker(raw)
             try:
                 result = analyze(symbol, period)
-            except Exception as e:  # noqa: BLE001
+            except Exception:  # noqa: BLE001 - 不把後端技術細節顯示給訪客
                 return self._send(404, json.dumps(
                     {"error": f"查不到「{raw}」的資料，請確認代號是否正確，"
-                              f"或稍後再試。（{e}）"}, ensure_ascii=False),
+                              "或稍後再試。"}, ensure_ascii=False),
                     "application/json; charset=utf-8")
             return self._send(200, json.dumps(result, ensure_ascii=False),
                               "application/json; charset=utf-8")

@@ -183,6 +183,7 @@ async function analyze() {
     if (!r.ok) throw new Error(d.error || "查詢失敗");
     render(d);
   } catch (e) {
+    $("result").style.display = "none";
     $("error").textContent = e.message + " 若代號無誤，可能是資料來源暫時無法連線，請稍後再試。";
     $("error").style.display = "block";
   } finally {
@@ -223,7 +224,7 @@ function render(d) {
   line("cPrice", c.dates, [ds("收盤",c.close,"#e8eef7",2), ds("MA5",c.ma5,"#f5a623"),
     ds("MA20",c.ma20,"#17c3b2"), ds("MA60",c.ma60,"#7b8cff"),
     ds("布林上軌",c.bb_upper,"#5a6b7a",1), ds("布林下軌",c.bb_lower,"#5a6b7a",1)]);
-  charts.push(new Chart($("cVol"), {data:{labels:c.dates,datasets:[
+  charts.push(new Chart($("cVol"), {type:"bar",data:{labels:c.dates,datasets:[
     {type:"bar",label:"成交量",data:c.volume,backgroundColor:"#2b4a7a"},
     ds("量 MA20",c.vol_ma20,"#f5a623")]},
     options:{responsive:true,maintainAspectRatio:false,
@@ -231,7 +232,7 @@ function render(d) {
               y:{ticks:{color:"#93a4bd"},grid:{color:"#22314f"}}},
       plugins:{legend:{labels:{color:"#e8eef7"}}}}}));
   line("cRsi", c.dates, [ds("RSI(14)",c.rsi,"#c792ea",1.8)], {min:0,max:100});
-  charts.push(new Chart($("cMacd"), {data:{labels:c.dates,datasets:[
+  charts.push(new Chart($("cMacd"), {type:"bar",data:{labels:c.dates,datasets:[
     {type:"bar",label:"柱狀",data:c.macd_hist,
      backgroundColor:c.macd_hist.map(v => v>=0 ? "#f2495c" : "#1fbf75")},
     ds("MACD",c.macd,"#17c3b2"), ds("訊號線",c.macd_signal,"#f5a623")]},
