@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>智慧股票分析與投資決策系統</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{--bg:#0b1220;--card:#131c30;--card2:#0f1830;--text:#e8eef7;--muted:#93a4bd;
+        --teal:#17c3b2;--red:#f2495c;--green:#1fbf75;--border:#22314f}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
+       background:linear-gradient(180deg,#0d1b33,#0b1220 320px);color:var(--text)}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:clamp(28px,4.5vw,44px);margin:0 0 10px}
+  h1 .accent{color:var(--teal)}
+  .sub{color:var(--muted);line-height:1.7;margin:0 0 18px}
+  .tags span{display:inline-block;border:1px solid var(--border);border-radius:999px;
+             padding:5px 14px;margin:0 6px 8px 0;font-size:14px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;
+        padding:22px;margin:18px 0}
+  .form{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+  .field{flex:1 1 320px}
+  label{display:block;color:var(--muted);font-size:14px;margin-bottom:8px}
+  input{width:100%;padding:14px 16px;font-size:20px;border-radius:10px;
+        border:1px solid var(--border);background:var(--card2);color:var(--text)}
+  .periods{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  .periods button{background:var(--card2);color:var(--muted);border:0;padding:14px 18px;
+                  font-size:16px;cursor:pointer}
+  .periods button.active{background:#1d3a8a;color:#fff;font-weight:700}
+  .go{background:var(--teal);color:#04231f;border:0;border-radius:10px;
+      padding:14px 30px;font-size:18px;font-weight:800;cursor:pointer}
+  .go:disabled{opacity:.55;cursor:wait}
+  .hint{color:var(--muted);font-size:14px;margin-top:10px}
+  .chips{margin-top:14px;color:var(--muted);font-size:14px}
+  .chips button{background:#1a2745;color:var(--text);border:1px solid var(--border);
+                border-radius:999px;padding:7px 16px;margin:0 6px 8px 0;cursor:pointer;font-size:15px}
+  .error{display:none;background:#3a1414;border:1px solid #7a2b2b;color:#ffb4b4;
+         border-radius:14px;padding:18px 22px;margin:18px 0;line-height:1.7}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+  .stat{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:16px}
+  .stat .k{color:var(--muted);font-size:13px}
+  .stat .v{font-size:24px;font-weight:800;margin-top:6px}
+  .up{color:var(--red)} .down{color:var(--green)}
+  .score{font-size:30px;font-weight:900}
+  h2{font-size:20px;margin:0 0 14px}
+  canvas{width:100%!important}
+  .chart-box{position:relative;height:340px}
+  .chart-box.small{height:190px}
+  ul{line-height:1.9;margin:0;padding-left:22px}
+  pre{white-space:pre-wrap;background:var(--card2);border:1px solid var(--border);
+      border-radius:12px;padding:18px;line-height:1.75;font-family:inherit}
+  .btn{background:#1a2745;color:var(--text);border:1px solid var(--border);border-radius:9px;
+       padding:9px 18px;cursor:pointer;margin-right:8px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+  .grid2 p{color:var(--muted);line-height:1.75;margin:6px 0 0}
+  .src{color:var(--muted);font-size:14px}
+  #result{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>智慧股票分析<span class="accent">與投資決策系統</span></h1>
+  <p class="sub">輸入股票代號，立即取得真實歷史行情與技術分析：均線、RSI、MACD、布林通道、趨勢評分與風險提示。<br>
+  台股、美股皆可，免登入、免安裝，點開連結就能用。</p>
+  <div class="tags"><span>台股 / 上櫃 / ETF</span><span>美股</span><span>規則式趨勢評分 -10 ~ +10</span><span>紅漲綠跌</span></div>
+
+  <div class="card">
+    <form class="form" id="form">
+      <div class="field">
+        <label for="ticker">股票代號</label>
+        <input id="ticker" value="6689" autocomplete="off" spellcheck="false"
+               placeholder="例：2330、6488.TWO、AAPL">
+      </div>
+      <div>
+        <label>資料期間</label>
+        <div class="periods" id="periods">
+          <button type="button" data-p="6mo">6 個月</button>
+          <button type="button" data-p="1y" class="active">1 年</button>
+          <button type="button" data-p="2y">2 年</button>
+          <button type="button" data-p="5y">5 年</button>
+        </div>
+      </div>
+      <button class="go" id="go" type="submit">開始分析</button>
+    </form>
+    <div class="hint">台股直接輸入數字代號即可（上市自動辨識，上櫃可加 .TWO，如 6488.TWO）；美股輸入英文代號，如 AAPL、NVDA。</div>
+    <div class="chips">快速查詢
+      <button data-t="6689">6689 伊雲谷</button><button data-t="2330">2330 台積電</button>
+      <button data-t="0050">0050 元大台灣50</button><button data-t="6488.TWO">6488.TWO 環球晶</button>
+      <button data-t="2317">2317 鴻海</button><button data-t="AAPL">AAPL Apple</button>
+      <button data-t="NVDA">NVDA NVIDIA</button>
+    </div>
+  </div>
+
+  <div class="error" id="error"></div>
+
+  <div id="result">
+    <div class="card">
+      <h2 id="title"></h2>
+      <div class="stats" id="stats"></div>
+      <p class="src" id="source"></p>
+    </div>
+    <div class="card"><h2>價格、均線與布林通道</h2><div class="chart-box"><canvas id="cPrice"></canvas></div></div>
+    <div class="card"><h2>成交量</h2><div class="chart-box small"><canvas id="cVol"></canvas></div></div>
+    <div class="card"><h2>RSI(14)</h2><div class="chart-box small"><canvas id="cRsi"></canvas></div></div>
+    <div class="card"><h2>MACD</h2><div class="chart-box small"><canvas id="cMacd"></canvas></div></div>
+    <div class="card">
+      <h2>趨勢判斷與風險提示</h2>
+      <p class="score" id="score"></p>
+      <ul id="signals"></ul>
+      <h2 style="margin-top:22px">風險提示</h2>
+      <ul id="risks"></ul>
+    </div>
+    <div class="card">
+      <h2>最近 10 個交易日</h2>
+      <div style="overflow-x:auto"><table id="recent"></table></div>
+    </div>
+    <div class="card">
+      <h2>文字分析報告</h2>
+      <pre id="report"></pre>
+      <button class="btn" id="copy">複製報告</button>
+      <button class="btn" id="download">下載 .txt</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>指標判讀說明</h2>
+    <div class="grid2">
+      <div><strong>移動平均線 MA</strong><p>MA5／MA20／MA60 分別代表近 5／20／60 日平均成本。股價站上 MA20、且短均線在長均線之上（多頭排列），通常代表中期趨勢偏多；反之偏空。MA5 上穿 MA20 稱黃金交叉，下穿稱死亡交叉。</p></div>
+      <div><strong>RSI 相對強弱指標</strong><p>衡量漲跌力道，範圍 0–100。50–70 為強勢但未過熱；70 以上短線過熱、留意回檔；30 以下進入超賣區，可能反彈但也可能續跌，需配合其他指標確認。</p></div>
+      <div><strong>MACD</strong><p>由快慢兩條指數移動平均的差構成。MACD 在訊號線之上代表動能偏多，之下偏空；柱狀圖由負轉正常視為動能轉強的訊號。</p></div>
+      <div><strong>布林通道與風險</strong><p>通道以 MA20 為中軌、上下各 2 個標準差。股價突破上軌可能短線過熱，跌破下軌則弱勢或超賣。年化波動率與最大回撤則用來衡量這段期間的價格起伏與最深跌幅。</p></div>
+    </div>
+    <p class="src" style="margin-top:18px">本系統僅供學習與資訊參考，不構成投資建議；投資前請自行研究並評估風險。</p>
+  </div>
+</div>
+
+<script>
+let period = "1y", charts = [], lastReport = "", lastSymbol = "";
+const $ = id => document.getElementById(id);
+const pct = v => v == null ? "—" : (v >= 0 ? "+" : "") + (v * 100).toFixed(2) + "%";
+const num = (v, d=2) => v == null ? "—" : Number(v).toLocaleString("zh-TW",{minimumFractionDigits:d,maximumFractionDigits:d});
+const cls = v => v == null ? "" : (v >= 0 ? "up" : "down");
+
+$("periods").addEventListener("click", e => {
+  if (e.target.tagName !== "BUTTON") return;
+  document.querySelectorAll("#periods button").forEach(b => b.classList.remove("active"));
+  e.target.classList.add("active"); period = e.target.dataset.p; analyze();
+});
+document.querySelectorAll(".chips button").forEach(b =>
+  b.addEventListener("click", () => { $("ticker").value = b.dataset.t; analyze(); }));
+$("form").addEventListener("submit", e => { e.preventDefault(); analyze(); });
+$("copy").addEventListener("click", () => navigator.clipboard.writeText(lastReport));
+$("download").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lastReport], {type:"text/plain;charset=utf-8"}));
+  a.download = lastSymbol.replace(".","_") + "_report.txt"; a.click();
+});
+
+function line(id, labels, datasets, extra={}) {
+  charts.push(new Chart($(id), {type:"line",
+    data:{labels, datasets},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},
+      scales:{x:{ticks:{color:"#93a4bd",maxTicksLimit:8},grid:{color:"#22314f"}},
+              y:{ticks:{color:"#93a4bd"},grid:{color:"#22314f"},...extra}},
+      plugins:{legend:{labels:{color:"#e8eef7"}}}}}));
+}
+const ds = (label,data,color,width=1.6,fill=false) =>
+  ({label,data,borderColor:color,backgroundColor:color+"33",borderWidth:width,pointRadius:0,fill,tension:.15});
+
+async function analyze() {
+  const ticker = $("ticker").value.trim();
+  if (!ticker) return;
+  $("go").disabled = true; $("go").textContent = "分析中…";
+  $("error").style.display = "none";
+  try {
+    const r = await fetch(`/api/analyze?ticker=${encodeURIComponent(ticker)}&period=${period}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "查詢失敗");
+    render(d);
+  } catch (e) {
+    $("error").textContent = e.message + " 若代號無誤，可能是資料來源暫時無法連線，請稍後再試。";
+    $("error").style.display = "block";
+  } finally {
+    $("go").disabled = false; $("go").textContent = "開始分析";
+  }
+}
+
+function render(d) {
+  lastReport = d.report; lastSymbol = d.symbol;
+  $("result").style.display = "block";
+  $("title").textContent = `${d.symbol} 分析結果（最新資料日 ${d.latest_date}）`;
+  const stats = [
+    ["最新收盤價", num(d.close), d.day_change],
+    ["單日漲跌", pct(d.day_change), d.day_change],
+    ["近 5 日", pct(d.changes.d5), d.changes.d5],
+    ["近 20 日", pct(d.changes.d20), d.changes.d20],
+    ["近 60 日", pct(d.changes.d60), d.changes.d60],
+    ["近 250 日", pct(d.changes.d250), d.changes.d250],
+    ["RSI(14)", num(d.rsi,1), null],
+    ["量比（對 20 日均量）", d.vol_ratio ? num(d.vol_ratio) + " 倍" : "—", null],
+    ["MA5 / MA20 / MA60", `${num(d.ma5)} / ${num(d.ma20)} / ${num(d.ma60)}`, null],
+    ["年化波動率", pct(d.ann_vol).replace("+",""), null],
+    ["期間最大回撤", pct(d.max_drawdown), d.max_drawdown],
+  ];
+  $("stats").innerHTML = stats.map(([k,v,c]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v ${cls(c)}">${v}</div></div>`).join("");
+  $("source").textContent = `資料來源：${d.source}（伺服器端擷取，每次查詢取得最新可用行情）`;
+  $("score").innerHTML = `趨勢評分：<span class="${d.score>0?"up":d.score<0?"down":""}">${d.score>0?"+":""}${d.score} 分 → ${d.trend}</span>`;
+  $("signals").innerHTML = d.signals.map(s =>
+    `<li><span class="${s.points>0?"up":"down"}">${s.points>0?"+":""}${s.points}</span> ${s.text}</li>`).join("");
+  $("risks").innerHTML = d.risks.map(r => `<li>${r}</li>`).join("");
+  $("report").textContent = d.report;
+  $("recent").innerHTML = "<tr><th>日期</th><th>開盤</th><th>最高</th><th>最低</th><th>收盤</th><th>成交量</th></tr>" +
+    d.recent.map(r => `<tr><td>${r.date}</td><td>${num(r.open)}</td><td>${num(r.high)}</td><td>${num(r.low)}</td><td>${num(r.close)}</td><td>${Number(r.volume||0).toLocaleString()}</td></tr>`).join("");
+
+  charts.forEach(c => c.destroy()); charts = [];
+  const c = d.chart;
+  line("cPrice", c.dates, [ds("收盤",c.close,"#e8eef7",2), ds("MA5",c.ma5,"#f5a623"),
+    ds("MA20",c.ma20,"#17c3b2"), ds("MA60",c.ma60,"#7b8cff"),
+    ds("布林上軌",c.bb_upper,"#5a6b7a",1), ds("布林下軌",c.bb_lower,"#5a6b7a",1)]);
+  charts.push(new Chart($("cVol"), {data:{labels:c.dates,datasets:[
+    {type:"bar",label:"成交量",data:c.volume,backgroundColor:"#2b4a7a"},
+    ds("量 MA20",c.vol_ma20,"#f5a623")]},
+    options:{responsive:true,maintainAspectRatio:false,
+      scales:{x:{ticks:{color:"#93a4bd",maxTicksLimit:8},grid:{color:"#22314f"}},
+              y:{ticks:{color:"#93a4bd"},grid:{color:"#22314f"}}},
+      plugins:{legend:{labels:{color:"#e8eef7"}}}}}));
+  line("cRsi", c.dates, [ds("RSI(14)",c.rsi,"#c792ea",1.8)], {min:0,max:100});
+  charts.push(new Chart($("cMacd"), {data:{labels:c.dates,datasets:[
+    {type:"bar",label:"柱狀",data:c.macd_hist,
+     backgroundColor:c.macd_hist.map(v => v>=0 ? "#f2495c" : "#1fbf75")},
+    ds("MACD",c.macd,"#17c3b2"), ds("訊號線",c.macd_signal,"#f5a623")]},
+    options:{responsive:true,maintainAspectRatio:false,
+      scales:{x:{ticks:{color:"#93a4bd",maxTicksLimit:8},grid:{color:"#22314f"}},
+              y:{ticks:{color:"#93a4bd"},grid:{color:"#22314f"}}},
+      plugins:{legend:{labels:{color:"#e8eef7"}}}}}));
+}
+analyze();
+</script>
+</body>
+</html>
